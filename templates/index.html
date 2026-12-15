@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login Log Analyser</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="container">
+    <header class="page-header">
+      <div class="badge">Defensive Security Tool</div>
+      <h1>Login Log Analyser</h1>
+      <p class="subtitle">
+        Upload an authentication log to detect brute-force bursts, possible compromises, and unusual-hour logins.
+        Files are processed entirely in memory and never stored.
+      </p>
+    </header>
+
+    {% if error %}
+    <div class="alert-error" role="alert">
+      <strong>Error:</strong> {{ error }}
+    </div>
+    {% endif %}
+
+    <section class="card">
+      <form method="post" enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="log_file">Authentication Log File (<code>.log</code> or <code>.txt</code>, max 10 MB)</label>
+          <input type="file" id="log_file" name="log_file" accept=".log,.txt">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="threshold_n">Failed Login Threshold (N)</label>
+            <input type="number" id="threshold_n" name="threshold_n" min="1" max="10000" value="{{ threshold_n }}" required>
+            <small class="hint">Minimum failed logins from one IP to trigger a brute-force alert.</small>
+          </div>
+
+          <div class="form-group">
+            <label for="window_minutes">Time Window in Minutes (M)</label>
+            <input type="number" id="window_minutes" name="window_minutes" min="1" max="10000" value="{{ window_minutes }}" required>
+            <small class="hint">Time span within which N failed logins must occur.</small>
+          </div>
+        </div>
+
+        <div class="button-row">
+          <button type="submit" formaction="{{ url_for('analyze_upload') }}" class="btn btn-primary">
+            Analyze Uploaded Log
+          </button>
+          <button type="submit" formaction="{{ url_for('analyze_demo') }}" formnovalidate class="btn btn-secondary">
+            Load Sample Log (Demo)
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card info-card">
+      <h2>Expected Log Format</h2>
+      <p>Each line should follow: <code>YYYY-MM-DD HH:MM:SS STATUS username source_ip</code></p>
+      <pre class="code-block">2026-12-15 02:14:05 FAILED admin 192.168.1.50
+2026-12-15 02:14:20 FAILED admin 192.168.1.50
+2026-12-15 02:16:10 SUCCESS admin 192.168.1.50</pre>
+      <p class="hint">Malformed lines are safely skipped and reported in the summary.</p>
+    </section>
+  </main>
+</body>
+</html>

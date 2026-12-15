@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analysis Results - Login Log Analyser</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <main class="container">
+    <header class="results-header">
+      <div>
+        <div class="badge">Analysis Dashboard</div>
+        <h1>Results for <code>{{ source_name }}</code></h1>
+        <p class="subtitle">
+          Rule: Flag IPs with &ge; {{ results.settings.threshold_n }} failed logins within
+          {{ results.settings.window_minutes }} minute(s), follow-up compromises, and 00:00&ndash;05:00 logins.
+        </p>
+      </div>
+      <div class="header-actions">
+        <a href="{{ url_for('index') }}" class="btn btn-secondary">Analyze Another Log</a>
+        <form method="post" action="{{ url_for('download_csv') }}">
+          <input type="hidden" name="alerts_json" value="{{ alerts_json }}">
+          <button type="submit" class="btn btn-primary" {% if not results.alerts %}disabled{% endif %}>
+            Download Alerts CSV
+          </button>
+        </form>
+      </div>
+    </header>
+
+    <section class="summary-grid">
+      <div class="summary-card">
+        <span class="summary-label">Total Events</span>
+        <span class="summary-value">{{ results.summary.total_events }}</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Failed Logins</span>
+        <span class="summary-value text-danger">{{ results.summary.failed_count }}</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Flagged IPs</span>
+        <span class="summary-value text-warning">{{ results.summary.flagged_ips_count }}</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Skipped Malformed Lines</span>
+        <span class="summary-value">{{ results.summary.skipped_lines }}</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Top 10 IPs by Failed Logins</h2>
+      {% if results.top_failed_ips.labels %}
+      <div class="chart-wrapper">
+        <canvas id="failedIpsChart"></canvas>
+      </div>
+      {% else %}
+      <p class="empty-state">No failed login events found to chart.</p>
+      {% endif %}
+    </section>
+
+    <section class="card">
+      <h2>Detected Alerts ({{ results.alerts | length }})</h2>
+      {% if results.alerts %}
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Source IP</th>
+              <th>Alert Type</th>
+              <th>Count</th>
+              <th>Usernames</th>
+              <th>Time Range</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for alert in results.alerts %}
+            <tr>
+              <td><code>{{ alert.ip }}</code></td>
+              <td>
+                {% if alert.type == "Possible Compromise" %}
+                  <span class="pill pill-critical">{{ alert.type }}</span>
+                {% elif alert.type == "Brute Force" %}
+                  <span class="pill pill-high">{{ alert.type }}</span>
+                {% else %}
+                  <span class="pill pill-medium">{{ alert.type }}</span>
+                {% endif %}
+              </td>
+              <td>{{ alert.count }}</td>
+              <td>{{ alert.usernames }}</td>
+              <td>{{ alert.time_range }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="empty-state">No suspicious activity detected with the current thresholds.</p>
+      {% endif %}
+    </section>
+  </main>
+
+  {% if results.top_failed_ips.labels %}
+  <script>
+    const labels = {{ results.top_failed_ips.labels | tojson }};
+    const counts = {{ results.top_failed_ips.counts | tojson }};
+
+    const ctx = document.getElementById("failedIpsChart").getContext("2d");
+    new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Failed Logins",
+          data: counts,
+          backgroundColor: "rgba(220, 38, 38, 0.75)",
+          borderColor: "rgba(185, 28, 28, 1)",
+          borderWidth: 1,
+          borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0 }
+          }
+        },
+        plugins: {
+          legend: { display: false }
+        }
+      }
+    });
+  </script>
+  {% endif %}
+</body>
+</html>
